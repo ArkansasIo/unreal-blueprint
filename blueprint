@@ -1,0 +1,185 @@
+import unreal
+
+asset_tools = unreal.AssetToolsHelpers.get_asset_tools()
+bp_factory = unreal.BlueprintFactory()
+widget_factory = unreal.WidgetBlueprintFactory()
+
+def make_dir(path):
+    unreal.EditorAssetLibrary.make_directory(path)
+
+def create_bp(name, path, parent):
+    full = f"{path}/{name}"
+    if unreal.EditorAssetLibrary.does_asset_exist(full):
+        return unreal.load_asset(full)
+    bp_factory.set_editor_property("ParentClass", parent)
+    return asset_tools.create_asset(name, path, unreal.Blueprint, bp_factory)
+
+def add_var(bp, name, var_type, default=None):
+    unreal.BlueprintEditorLibrary.add_member_variable(bp, name, var_type)
+    if default is not None:
+        unreal.BlueprintEditorLibrary.set_variable_default_value(bp, name, str(default))
+
+def add_func(bp, name):
+    unreal.BlueprintEditorLibrary.add_function(bp, name)
+
+def add_event(bp, name):
+    unreal.BlueprintEditorLibrary.add_custom_event(bp, name)
+
+def add_component(bp, comp_class, name):
+    unreal.BlueprintEditorLibrary.add_component(bp, comp_class, name)
+
+def save(asset):
+    unreal.EditorAssetLibrary.save_asset(asset.get_path_name())
+
+# -------------------------------------------------
+# FOLDERS
+# -------------------------------------------------
+folders = [
+    "/Game/Blueprints",
+    "/Game/Blueprints/Characters",
+    "/Game/Blueprints/Controllers",
+    "/Game/Blueprints/Items",
+    "/Game/Blueprints/Components",
+    "/Game/Blueprints/Weapons",
+    "/Game/Blueprints/GameMode",
+    "/Game/UI",
+    "/Game/UI/HUD",
+    "/Game/UI/Inventory"
+]
+for f in folders:
+    make_dir(f)
+
+# -------------------------------------------------
+# BLUEPRINTS
+# -------------------------------------------------
+bp_player = create_bp("BP_PlayerCharacter", "/Game/Blueprints/Characters", unreal.Character)
+bp_enemy = create_bp("BP_EnemyCharacter", "/Game/Blueprints/Characters", unreal.Character)
+bp_pc = create_bp("BP_PlayerController", "/Game/Blueprints/Controllers", unreal.PlayerController)
+bp_aic = create_bp("BP_AIController", "/Game/Blueprints/Controllers", unreal.AIController)
+bp_weapon = create_bp("BP_Weapon", "/Game/Blueprints/Weapons", unreal.Actor)
+bp_item = create_bp("BP_Item", "/Game/Blueprints/Items", unreal.Actor)
+bp_inventory = create_bp("BP_InventoryComponent", "/Game/Blueprints/Components", unreal.ActorComponent)
+bp_stats = create_bp("BP_StatsComponent", "/Game/Blueprints/Components", unreal.ActorComponent)
+
+widget_factory.set_editor_property("ParentClass", unreal.UserWidget)
+w_hud = asset_tools.create_asset("WBP_HUD", "/Game/UI/HUD", unreal.WidgetBlueprint, widget_factory)
+w_inventory = asset_tools.create_asset("WBP_Inventory", "/Game/UI/Inventory", unreal.WidgetBlueprint, widget_factory)
+
+gm_factory = unreal.BlueprintFactory()
+gm_factory.set_editor_property("ParentClass", unreal.GameModeBase)
+game_mode = asset_tools.create_asset("GameMode_Base", "/Game/Blueprints/GameMode", unreal.Blueprint, gm_factory)
+
+# -------------------------------------------------
+# PLAYER COMPONENTS
+# -------------------------------------------------
+add_component(bp_player, unreal.SpringArmComponent, "CameraBoom")
+add_component(bp_player, unreal.CameraComponent, "FollowCamera")
+add_component(bp_player, unreal.ActorComponent, "StatsComponent")
+add_component(bp_player, unreal.ActorComponent, "InventoryComponent")
+
+# -------------------------------------------------
+# PLAYER VARIABLES
+# -------------------------------------------------
+movement_vars = {
+    "WalkSpeed": 500.0,
+    "SprintSpeed": 800.0,
+    "Stamina": 100.0,
+    "MaxStamina": 100.0,
+    "SprintDrain": 20.0,
+    "StaminaRegen": 15.0,
+    "bIsSprinting": False
+}
+for v, val in movement_vars.items():
+    add_var(bp_player, v, unreal.FloatProperty if isinstance(val, float) else unreal.BoolProperty, val)
+
+combat_vars = {
+    "BaseDamage": 20.0,
+    "AttackRange": 180.0,
+    "AttackCost": 15.0,
+    "AttackCooldown": 0.8,
+    "bCanAttack": True
+}
+for v, val in combat_vars.items():
+    add_var(bp_player, v, unreal.FloatProperty if isinstance(val, float) else unreal.BoolProperty, val)
+
+add_var(bp_player, "EquippedWeapon", unreal.ObjectProperty)
+add_var(bp_player, "Gold", unreal.IntProperty, 0)
+
+# -------------------------------------------------
+# PLAYER FUNCTIONS (EMPTY GRAPHS)
+# -------------------------------------------------
+player_functions = [
+    "MoveForward",
+    "MoveRight",
+    "StartSprint",
+    "StopSprint",
+    "DrainStamina",
+    "RegenStamina",
+    "Attack",
+    "PerformAttackTrace",
+    "ApplyDamage",
+    "Die",
+    "PickupItem",
+    "UseItem",
+    "EquipItem",
+    "UnequipItem",
+    "ActivateSkill",
+    "ExecuteSkill",
+    "StartQuest",
+    "UpdateQuestProgress",
+    "CompleteQuest",
+    "JoinParty",
+    "LeaveParty",
+    "UpdatePartyHealth"
+]
+for f in player_functions:
+    add_func(bp_player, f)
+
+# -------------------------------------------------
+# ENEMY FUNCTIONS
+# -------------------------------------------------
+enemy_functions = [
+    "AI_Patrol",
+    "AI_Chase",
+    "AI_Attack",
+    "ApplyDamage",
+    "Die",
+    "DropLoot"
+]
+for f in enemy_functions:
+    add_func(bp_enemy, f)
+
+# -------------------------------------------------
+# INVENTORY FUNCTIONS
+# -------------------------------------------------
+inventory_functions = [
+    "AddItem",
+    "RemoveItem",
+    "HasItem",
+    "GetItem",
+    "SortInventory"
+]
+for f in inventory_functions:
+    add_func(bp_inventory, f)
+
+# -------------------------------------------------
+# STATS FUNCTIONS
+# -------------------------------------------------
+stats_functions = [
+    "TakeDamage",
+    "Heal",
+    "UseStamina",
+    "RegenerateStamina",
+    "ApplyBuff",
+    "RemoveBuff"
+]
+for f in stats_functions:
+    add_func(bp_stats, f)
+
+# -------------------------------------------------
+# SAVE ALL
+# -------------------------------------------------
+for bp in [bp_player, bp_enemy, bp_pc, bp_aic, bp_weapon, bp_item, bp_inventory, bp_stats, w_hud, w_inventory, game_mode]:
+    save(bp)
+
+print("Blueprint scaffolding created. All functions, variables, and components are ready for node wiring.")
